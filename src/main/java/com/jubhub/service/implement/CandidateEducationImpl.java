@@ -68,6 +68,7 @@ public class CandidateEducationImpl implements CandidateEducationService {
                             .build();
                     return candidateProfileRepository.save(newProfile);
                 });
+
         //Tìm tất cả học vấn của hồ sơ này trong DB (mới nhất lên đầu)
         List<CandidateEducation> education = candidateEducationRepository.findByCandidateIdOrderByStartDateDesc(profile.getId());
 
