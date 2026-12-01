@@ -11,20 +11,22 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/admin/skill")
+@RequestMapping("/api/admin/skills")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class SkillAdminController {
     private final SkillAdminService skillService;
 
     @Operation(summary = "Thêm kĩ năng mới")
     @PostMapping
-    public ResponseEntity<ApiResponse<SkillResponse>> createSkill(@Valid  SkillCreateRequest request) {
+    public ResponseEntity<ApiResponse<SkillResponse>> createSkill(@Valid @RequestBody SkillCreateRequest request) {
         SkillResponse response = skillService.createSkill(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Thêm mới kĩ năng thành công", response));
     }
@@ -48,15 +50,18 @@ public class SkillAdminController {
 
     @Operation(summary = "Cập nhật kĩ năng")
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(@Valid @RequestBody SkillUpdateRequest request, @PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<SkillResponse>> updateSkill(
+            @Valid @RequestBody SkillUpdateRequest request,
+            @PathVariable("id") UUID id
+    ) {
         SkillResponse response = skillService.updateSkill(id, request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật kĩ năng thành công", response));
     }
 
     @Operation(summary = "Xóa kĩ năng")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteSkill(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteSkill(@PathVariable("id") UUID id) {
         skillService.deleteSkill(id);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật kĩ năng thành công", null));
+        return ResponseEntity.ok(ApiResponse.success("Xóa kĩ năng thành công", null));
     }
 }

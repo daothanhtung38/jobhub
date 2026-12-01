@@ -56,8 +56,12 @@ public class SecurityConfig {
                                 "/api/v1/auth/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/api/skills/search"
                         ).permitAll()
+                        // 2. CHỈ TÀI KHOẢN ADMIN MỚI ĐƯỢC VÀO TẤT CẢ CÁC API /api/admin/**
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

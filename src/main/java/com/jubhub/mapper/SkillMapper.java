@@ -16,6 +16,10 @@ import java.util.Locale;
 
 @Mapper(componentModel = "spring")
 public interface SkillMapper {
+    @Mapping(target = "id", source = "id")
+    @Mapping(target = "name", source = "name")
+    @Mapping(target = "slug", source = "slug")
+    @Mapping(target = "category", source = "category")
     SkillResponse toResponse(Skill skill);
 
     List<SkillResponse> toResponseList(List<Skill> skills);
