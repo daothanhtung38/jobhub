@@ -114,5 +114,21 @@ public class CandidateProfile {
     @OneToMany(mappedBy = "candidate", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private Set<CandidateCv> cvs = new HashSet<>();
+
+    @OneToMany(
+            mappedBy = "candidate",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    @Builder.Default
+    private Set<CandidateLanguage> languages = new HashSet<>();
+
+    @OneToOne(
+            mappedBy = "candidate",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private CandidateJobPreference jobPreference;
 }
 
