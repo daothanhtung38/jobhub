@@ -2,7 +2,9 @@ package com.jubhub.service.implement;
 
 import com.jubhub.exception.DuplicateResourceException;
 import com.jubhub.mapper.CandidateProjectMapper;
+import com.jubhub.model.dto.request.CandidateEmploymentStatusRequest;
 import com.jubhub.model.dto.request.CandidateProjectRequest;
+import com.jubhub.model.dto.response.CandidateEmploymentStatusResponse;
 import com.jubhub.model.dto.response.CandidateProjectResponse;
 import com.jubhub.model.entity.CandidateExperience;
 import com.jubhub.model.entity.CandidateProfile;
@@ -118,6 +120,8 @@ public class CandidateProjectServiceImpl implements CandidateProjectService {
 
         candidateProjectRepository.delete(project);
     }
+
+
 
     private void validateRequest(
             CandidateProjectRequest request

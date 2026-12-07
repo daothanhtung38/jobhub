@@ -1,7 +1,13 @@
 package com.jubhub.mapper;
 
+import com.jubhub.model.dto.request.CandidateEmploymentStatusRequest;
+import com.jubhub.model.dto.request.CandidateProfileVisibilityRequest;
+import com.jubhub.model.dto.request.CandidateSearchabilityRequest;
 import com.jubhub.model.dto.request.UpdateCandidateProfileRequest;
+import com.jubhub.model.dto.response.CandidateEmploymentStatusResponse;
 import com.jubhub.model.dto.response.CandidateProfileResponse;
+import com.jubhub.model.dto.response.CandidateProfileVisibilityResponse;
+import com.jubhub.model.dto.response.CandidateSearchabilityResponse;
 import com.jubhub.model.entity.CandidateProfile;
 import com.jubhub.model.entity.User;
 import org.mapstruct.*;
@@ -38,5 +44,55 @@ public interface CandidateProfileMapper {
     @Mapping(target = "skills", ignore = true)
     @Mapping(target = "hiddenCompanies", ignore = true)
     @Mapping(target = "cvs", ignore = true)
+    @Mapping(target = "languages", ignore = true)
+    @Mapping(target = "jobPreference", ignore = true)
     void updateEntityFromRequest(UpdateCandidateProfileRequest request, @MappingTarget CandidateProfile profile);
+
+
+    // Entity -> Response
+    @Mapping(
+            source = "employmentStatus.displayName",
+            target = "employmentStatusName"
+    )
+    CandidateEmploymentStatusResponse toEmploymentStatusResponse(
+            CandidateProfile profile
+    );
+
+    // Cập nhật trạng thái tìm việc
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(source = "employmentStatus", target = "employmentStatus")
+    void updateEmploymentStatus(
+            CandidateEmploymentStatusRequest request,
+            @MappingTarget CandidateProfile profile
+    );
+
+    // Entity -> Response
+    CandidateSearchabilityResponse toSearchabilityResponse(
+            CandidateProfile profile
+    );
+
+    // Request -> Entity
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "isSearchable")
+    void updateSearchability(
+            CandidateSearchabilityRequest request,
+            @MappingTarget CandidateProfile profile
+    );
+
+    // Entity -> Response
+    @Mapping(
+            source = "profileVisibility.displayName",
+            target = "profileVisibilityName"
+    )
+    CandidateProfileVisibilityResponse toVisibilityResponse(
+            CandidateProfile profile
+    );
+
+    // Request -> Entity
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "profileVisibility")
+    void updateVisibility(
+            CandidateProfileVisibilityRequest request,
+            @MappingTarget CandidateProfile profile
+    );
 }
