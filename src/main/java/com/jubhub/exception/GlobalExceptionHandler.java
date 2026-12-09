@@ -15,14 +15,14 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // Bắt lỗi trùng lặp (ví dụ email đã tồn tại)
+    // Trả về mã trạng thái do nghiệp vụ xác định.
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiResponse<Object>> handleDuplicateResource(DuplicateResourceException ex) {
         ApiResponse<Object> response = ApiResponse.builder()
-                .status(HttpStatus.CONFLICT.value())
+                .status(ex.getStatus().value())
                 .message(ex.getMessage())
                 .build();
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+        return ResponseEntity.status(ex.getStatus()).body(response);
     }
 
     // Bắt lỗi không có quyền truy cập (Ví dụ: Candidate/Recruiter gọi API của Admin)

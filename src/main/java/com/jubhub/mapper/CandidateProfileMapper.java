@@ -4,10 +4,7 @@ import com.jubhub.model.dto.request.CandidateEmploymentStatusRequest;
 import com.jubhub.model.dto.request.CandidateProfileVisibilityRequest;
 import com.jubhub.model.dto.request.CandidateSearchabilityRequest;
 import com.jubhub.model.dto.request.UpdateCandidateProfileRequest;
-import com.jubhub.model.dto.response.CandidateEmploymentStatusResponse;
-import com.jubhub.model.dto.response.CandidateProfileResponse;
-import com.jubhub.model.dto.response.CandidateProfileVisibilityResponse;
-import com.jubhub.model.dto.response.CandidateSearchabilityResponse;
+import com.jubhub.model.dto.response.*;
 import com.jubhub.model.entity.CandidateProfile;
 import com.jubhub.model.entity.User;
 import org.mapstruct.*;
@@ -94,5 +91,28 @@ public interface CandidateProfileMapper {
     void updateVisibility(
             CandidateProfileVisibilityRequest request,
             @MappingTarget CandidateProfile profile
+    );
+
+    // Map thông tin cá nhân
+    @Mapping(source = "user.id", target = "userId")
+    @Mapping(source = "user.fullName", target = "fullName")
+    @Mapping(source = "user.email", target = "email")
+    @Mapping(source = "user.phone", target = "phone")
+    @Mapping(source = "user.avatarUrl", target = "avatarUrl")
+    CandidatePersonalInfoResponse toPersonalInfoResponse(
+            CandidateProfile profile
+    );
+
+    // Map quyền rieeng tư
+    @Mapping(
+            source = "employmentStatus.displayName",
+            target = "employmentStatusName"
+    )
+    @Mapping(
+            source = "profileVisibility.displayName",
+            target = "profileVisibilityName"
+    )
+    CandidatePrivacySettingsResponse toPrivacySettingsResponse(
+            CandidateProfile profile
     );
 }

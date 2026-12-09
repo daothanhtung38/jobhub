@@ -11,6 +11,7 @@ import com.jubhub.model.enums.ProfileVisibility;
 import com.jubhub.respository.CandidateProfileRepository;
 import com.jubhub.respository.UserRepository;
 import com.jubhub.service.interfaces.CandidateService;
+import com.jubhub.service.interfaces.CandidateSkillService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class CandidateServiceImpl implements CandidateService {
     private final CandidateProfileRepository candidateProfileRepository;
     private final UserRepository userRepository;
     private final CandidateProfileMapper candidateProfileMapper;
+    private final CandidateSkillService candidateSkillService;
 
     @Override
     @Transactional
@@ -36,7 +38,12 @@ public class CandidateServiceImpl implements CandidateService {
                 .orElse(currentUser);
 
         CandidateProfile candidateProfile = candidateProfileRepository.findByUserId(user.getId())
-                .orElseGet(() -> initDefaultProfile(user));
+                .orElseGet(() -> {
+                    User lockedUser = userRepository.findForUpdateById(user.getId())
+                            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản người dùng"));
+                    return candidateProfileRepository.findByUserId(lockedUser.getId())
+                            .orElseGet(() -> initDefaultProfile(lockedUser));
+                });
 
         return candidateProfileMapper.toResponse(candidateProfile, user);
     }
@@ -52,7 +59,7 @@ public class CandidateServiceImpl implements CandidateService {
         }
 
         // 2. Tìm entity User có trạng thái managed từ database
-        User user = userRepository.findById(currentUser.getId())
+        User user = userRepository.findForUpdateById(currentUser.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản người dùng"));
 
         // Chỉ cập nhật thông tin User nếu có truyền giá trị mới (giữ nguyên dữ liệu cũ nếu null hoặc rỗng)
@@ -75,6 +82,9 @@ public class CandidateServiceImpl implements CandidateService {
         // 4. Map dữ liệu cập nhật vào entity (bỏ qua các trường null để giữ nguyên dữ liệu cũ)
         candidateProfileMapper.updateEntityFromRequest(request, profile);
         CandidateProfile savedCandidateProfile = candidateProfileRepository.save(profile);
+        if (request.getSkills() != null && !request.getSkills().isEmpty()) {
+            candidateSkillService.saveProfileSkills(savedCandidateProfile, request.getSkills());
+        }
 
         return candidateProfileMapper.toResponse(savedCandidateProfile, userSaved);
     }

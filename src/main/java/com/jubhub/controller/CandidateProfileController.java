@@ -5,11 +5,7 @@ import com.jubhub.model.dto.request.CandidateEmploymentStatusRequest;
 import com.jubhub.model.dto.request.CandidateProfileVisibilityRequest;
 import com.jubhub.model.dto.request.CandidateSearchabilityRequest;
 import com.jubhub.model.dto.request.UpdateCandidateProfileRequest;
-import com.jubhub.model.dto.response.CandidateEmploymentStatusResponse;
-import com.jubhub.model.dto.response.CandidateProfileResponse;
-import com.jubhub.model.dto.response.CandidateProfileVisibilityResponse;
-import com.jubhub.model.dto.response.CandidateSearchabilityResponse;
-import com.jubhub.model.entity.CandidateProfile;
+import com.jubhub.model.dto.response.*;
 import com.jubhub.security.CustomUserDetails;
 import com.jubhub.service.interfaces.CandidateProfileService;
 import com.jubhub.service.interfaces.CandidateService;
@@ -118,5 +114,43 @@ public class CandidateProfileController {
                         response
                 )
         );
+    }
+
+    @Operation(
+            summary = "Lấy toàn bộ hồ sơ ứng viên"
+    )
+    @GetMapping("/overview")
+    public ResponseEntity<ApiResponse<CandidateProfileOverviewResponse>>
+    getProfileOverview(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+
+        CandidateProfileOverviewResponse response =
+                candidateProfileService.getProfileOverview(
+                        userDetails.getUser()
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Lấy hồ sơ ứng viên thành công",
+                        response
+                )
+        );
+    }
+
+    @Operation(summary = "Kiểm tra thông tin còn thiếu trong hồ sơ")
+    @GetMapping("/completion")
+    public ResponseEntity<ApiResponse<CandidateProfileCompletionResponse>> getProfileCompletion(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        CandidateProfileCompletionResponse response = candidateProfileService.getProfileCompletion(userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("Đã kiểm tra độ hoàn thiện hồ sơ", response));
+    }
+
+    @Operation(summary = "Xem trước hồ sơ ứng viên đã lưu")
+    @GetMapping("/preview")
+    public ResponseEntity<ApiResponse<CandidateProfilePreviewResponse>> getProfilePreview(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        CandidateProfilePreviewResponse response = candidateProfileService.getProfilePreview(userDetails.getUser());
+        return ResponseEntity.ok(ApiResponse.success("Lấy bản xem trước hồ sơ thành công", response));
     }
 }

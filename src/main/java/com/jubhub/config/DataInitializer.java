@@ -1,9 +1,11 @@
 package com.jubhub.config;
 
+import com.jubhub.model.entity.Language;
 import com.jubhub.model.entity.Role;
 import com.jubhub.model.entity.User;
 import com.jubhub.model.enums.RoleType;
 import com.jubhub.model.enums.UserStatus;
+import com.jubhub.respository.LanguageRepository;
 import com.jubhub.respository.RoleRepository;
 import com.jubhub.respository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 
 @Slf4j
 @Component
@@ -22,10 +25,13 @@ public class DataInitializer implements CommandLineRunner {
 
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final LanguageRepository languageRepository;
     private final PasswordEncoder passwordEncoder;
     @Override
     public void run(String... args) {
-        initRoles(); initDefaultAdmin();
+        initRoles();
+        initDefaultAdmin();
+        initDefaultLanguages();
     }
 
     private void initRoles() {
@@ -67,6 +73,27 @@ public class DataInitializer implements CommandLineRunner {
             userRepository.save(admin);
             log.info(">>> Đã khởi tạo tài khoản Admin mặc định: email='{}', password='{}'", adminEmail, "Admin@123456");
         }
+    }
+
+    private void initDefaultLanguages() {
+        Map<String, String> defaultLanguages = Map.of(
+                "en", "Tiếng Anh",
+                "ja", "Tiếng Nhật",
+                "ko", "Tiếng Hàn",
+                "zh", "Tiếng Trung",
+                "fr", "Tiếng Pháp",
+                "de", "Tiếng Đức"
+        );
+
+        defaultLanguages.forEach((code, name) -> {
+            if (!languageRepository.existsByCodeIgnoreCase(code)) {
+                languageRepository.save(Language.builder()
+                        .code(code)
+                        .name(name)
+                        .build());
+                log.info("Khởi tạo danh mục ngoại ngữ: {} ({})", name, code);
+            }
+        });
     }
 }
 

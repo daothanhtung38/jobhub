@@ -6,19 +6,22 @@ import com.jubhub.model.dto.request.CandidateSkillCreateRequest;
 import com.jubhub.model.dto.request.CandidateSkillUpdateRequest;
 import com.jubhub.model.dto.response.CandidateSkillResponse;
 import com.jubhub.model.entity.*;
-import com.jubhub.model.enums.EmploymentStatus;
-import com.jubhub.model.enums.ProfileVisibility;
+import com.jubhub.model.enums.ProficiencyLevel;
 import com.jubhub.respository.CandidateProfileRepository;
 import com.jubhub.respository.CandidateSkillRepository;
 import com.jubhub.respository.SkillRepository;
+import com.jubhub.respository.UserRepository;
 import com.jubhub.service.interfaces.CandidateSkillService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -28,12 +31,14 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
     private final CandidateSkillRepository candidateSkillRepository;
     private final CandidateSkillMapper candidateSkillMapper;
     private final SkillRepository skillRepository;
+    private final UserRepository userRepository;
 
     // Lấy danh sách các skill
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CandidateSkillResponse> getSkill(User currentUser) {
-        CandidateProfile profile = getMyProfile(currentUser);
+        CandidateProfile profile = candidateProfileRepository.findByUserId(currentUser.getId())
+                .orElseGet(() -> getProfileForUpdate(currentUser));
         List<CandidateSkill> skills = candidateSkillRepository.findByCandidateId(profile.getId());
         return candidateSkillMapper.toResponseList(skills);
     }
@@ -42,18 +47,11 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
     @Override
     @Transactional
     public CandidateSkillResponse createCandidateSkill(User currentUser, CandidateSkillCreateRequest request) {
-        CandidateProfile profile = getMyProfile(currentUser);
-
-        Skill skill = skillRepository.findById(request.getSkillId())
-                .orElseThrow(() -> new DuplicateResourceException(
-                        "Không tìm thấy skill với ID " + request.getSkillId(), HttpStatus.NOT_FOUND
-                ));
+        CandidateProfile profile = getProfileForUpdate(currentUser);
+        Skill skill = getCatalogSkill(request.getSkillId());
 
         // tạo candidateSkillId
-        CandidateSkillId skillId = CandidateSkillId.builder()
-                .candidateId(profile.getId())
-                .skillId(skill.getId())
-                .build();
+        CandidateSkillId skillId = new CandidateSkillId(profile.getId(), skill.getId());
 
         // Kiểm tra xem ứng viên đã thêm kỹ năng này trước đó chưa (tránh trùng)
         if (candidateSkillRepository.existsById(skillId)) {
@@ -61,24 +59,34 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
         }
 
         // Tạo bản ghi mới
-        CandidateSkill candidateSkill = CandidateSkill.builder()
-                .id(skillId)
-                .candidate(profile)
-                .skill(skill)
-                .proficiencyLevel(request.getProficiencyLevel())
-                .yearsOfExperience(request.getYearsOfExperience() != null ? request.getYearsOfExperience() : BigDecimal.ZERO)
-                .build();
+        CandidateSkill candidateSkill = newCandidateSkill(profile, skillId, skill);
+        applySkillDetails(candidateSkill, request.getProficiencyLevel(), request.getYearsOfExperience());
 
-        CandidateSkill saved = candidateSkillRepository.save(candidateSkill);
+        return candidateSkillMapper.toResponse(candidateSkillRepository.save(candidateSkill));
+    }
 
-        return candidateSkillMapper.toResponse(saved);
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveProfileSkills(CandidateProfile profile, List<CandidateSkillCreateRequest> skills) {
+        Set<UUID> skillIds = new HashSet<>();
+        for (CandidateSkillCreateRequest request : skills) {
+            if (!skillIds.add(request.getSkillId())) {
+                throw new IllegalArgumentException("Kỹ năng bị lặp trong hồ sơ: " + request.getSkillId());
+            }
+
+            CandidateSkillId id = new CandidateSkillId(profile.getId(), request.getSkillId());
+            CandidateSkill candidateSkill = candidateSkillRepository.findById(id)
+                    .orElseGet(() -> newCandidateSkill(profile, id, getCatalogSkill(request.getSkillId())));
+            applySkillDetails(candidateSkill, request.getProficiencyLevel(), request.getYearsOfExperience());
+            candidateSkillRepository.save(candidateSkill);
+        }
     }
 
     // Cập nhật skill
     @Override
     @Transactional
     public CandidateSkillResponse updateCandidateSkill(User currentUser, UUID skillId, CandidateSkillUpdateRequest request) {
-        CandidateProfile profile = getMyProfile(currentUser);
+        CandidateProfile profile = getProfileForUpdate(currentUser);
 
         CandidateSkillId candidateSkillId = CandidateSkillId.builder()
                 .candidateId(profile.getId())
@@ -88,10 +96,7 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
         CandidateSkill candidateSkill = candidateSkillRepository.findById(candidateSkillId)
                 .orElseThrow(() -> new DuplicateResourceException("Kỹ năng này chưa có trong cv của bạn", HttpStatus.NOT_FOUND));
 
-        candidateSkill.setProficiencyLevel(request.getProficiencyLevel());
-        if (request.getYearsOfExperience() != null) {
-            candidateSkill.setYearsOfExperience(request.getYearsOfExperience());
-        }
+        applySkillDetails(candidateSkill, request.getProficiencyLevel(), request.getYearsOfExperience());
 
         CandidateSkill update = candidateSkillRepository.save(candidateSkill);
 
@@ -101,7 +106,7 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
     @Override
     @Transactional
     public void deleteCandidateSkill(User currentUser, UUID skillId) {
-        CandidateProfile profile = getMyProfile(currentUser);
+        CandidateProfile profile = getProfileForUpdate(currentUser);
 
         CandidateSkillId candidateSkillId = CandidateSkillId.builder()
                 .candidateId(profile.getId())
@@ -114,17 +119,28 @@ public class CandidateSkillServiceImpl implements CandidateSkillService {
         candidateSkillRepository.deleteById(candidateSkillId);
     }
 
-    // Hàm phụ: Lấy profile
-    private CandidateProfile getMyProfile(User currentUser) {
-        return candidateProfileRepository.findByUserId(currentUser.getId())
-                .orElseGet(() -> candidateProfileRepository.save(
-                        CandidateProfile.builder()
-                                .user(currentUser)
-                                .yearsOfExperience(BigDecimal.ZERO)
-                                .employmentStatus(EmploymentStatus.OPEN_TO_WORK)
-                                .isSearchable(false)
-                                .profileVisibility(ProfileVisibility.PRIVATE)
-                                .build()
+    private CandidateProfile getProfileForUpdate(User currentUser) {
+        User user = userRepository.findForUpdateById(currentUser.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin tài khoản người dùng"));
+        return candidateProfileRepository.findByUserId(user.getId())
+                .orElseGet(() -> candidateProfileRepository.save(CandidateProfile.builder().user(user).build()));
+    }
+
+    private Skill getCatalogSkill(UUID skillId) {
+        return skillRepository.findById(skillId)
+                .orElseThrow(() -> new DuplicateResourceException(
+                        "Không tìm thấy kỹ năng với ID " + skillId, HttpStatus.NOT_FOUND
                 ));
+    }
+
+    private CandidateSkill newCandidateSkill(CandidateProfile profile, CandidateSkillId id, Skill skill) {
+        return CandidateSkill.builder().id(id).candidate(profile).skill(skill).build();
+    }
+
+    private void applySkillDetails(CandidateSkill skill, ProficiencyLevel level, BigDecimal yearsOfExperience) {
+        skill.setProficiencyLevel(level);
+        if (yearsOfExperience != null) {
+            skill.setYearsOfExperience(yearsOfExperience);
+        }
     }
 }

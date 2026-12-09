@@ -61,6 +61,8 @@ public class SecurityConfig {
                         ).permitAll()
                         // 2. CHỈ TÀI KHOẢN ADMIN MỚI ĐƯỢC VÀO TẤT CẢ CÁC API /api/admin/**
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/candidates/cvs", "/api/candidates/cvs/**").hasRole("CANDIDATE")
+                        .requestMatchers("/api/candidates/me/completion", "/api/candidates/me/preview").hasRole("CANDIDATE")
 
                         .anyRequest().authenticated()
                 )

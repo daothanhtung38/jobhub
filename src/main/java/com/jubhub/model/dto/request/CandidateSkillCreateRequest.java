@@ -3,6 +3,7 @@ package com.jubhub.model.dto.request;
 import com.jubhub.model.enums.ProficiencyLevel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
@@ -22,6 +23,7 @@ public class CandidateSkillCreateRequest {
     @Schema(description = "Trình độ: BEGINNER, INTERMEDIATE, ADVANCED, EXPERT", example = "ADVANCED")
     private ProficiencyLevel proficiencyLevel;
     @DecimalMin(value = "0.0", message = "Số năm kinh nghiệm không được âm")
+    @Digits(integer = 3, fraction = 1, message = "Số năm kinh nghiệm không hợp lệ (ví dụ: 2.5)")
     @Schema(description = "Số năm kinh nghiệm với kỹ năng này", example = "2.5")
     private BigDecimal yearsOfExperience;
 }

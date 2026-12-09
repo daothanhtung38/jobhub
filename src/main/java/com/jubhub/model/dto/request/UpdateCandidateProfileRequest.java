@@ -4,11 +4,13 @@ import com.jubhub.model.enums.EmploymentStatus;
 import com.jubhub.model.enums.Gender;
 import com.jubhub.model.enums.ProfileVisibility;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Getter
 @Setter
@@ -76,4 +78,7 @@ public class UpdateCandidateProfileRequest {
 
     @Schema(description = "Chế độ hiển thị hồ sơ: PUBLIC, PRIVATE, RECRUITER_ONLY")
     private ProfileVisibility profileVisibility;
+
+    @Schema(description = "Kỹ năng cần thêm hoặc cập nhật cùng hồ sơ. Các kỹ năng khác vẫn được giữ.")
+    private List<@NotNull @Valid CandidateSkillCreateRequest> skills;
 }
