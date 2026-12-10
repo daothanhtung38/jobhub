@@ -32,6 +32,9 @@ public class CandidateCv {
     @Column(name = "title", nullable = false, length = 255)
     private String title;
 
+    @Column(name = "target_position", length = 255)
+    private String targetPosition;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "cv_type", nullable = false, length = 20)
     private CvType cvType;

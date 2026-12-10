@@ -8,12 +8,22 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        ApiResponse<Object> response = ApiResponse.builder()
+                .status(HttpStatus.CONTENT_TOO_LARGE.value())
+                .message("Tệp tải lên vượt quá dung lượng cho phép")
+                .build();
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(response);
+    }
 
     // Trả về mã trạng thái do nghiệp vụ xác định.
     @ExceptionHandler(DuplicateResourceException.class)

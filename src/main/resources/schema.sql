@@ -146,9 +146,13 @@ CREATE TABLE IF NOT EXISTS candidate_profiles (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_candidate_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT chk_candidate_employment_status CHECK (employment_status IN ('OPEN_TO_WORK', 'NOT_LOOKING')),
-    CONSTRAINT chk_candidate_profile_visibility CHECK (profile_visibility IN ('PUBLIC', 'PRIVATE')),
+    CONSTRAINT chk_candidate_profile_visibility CHECK (profile_visibility IN ('PUBLIC', 'RECRUITERS_ONLY', 'PRIVATE')),
     CONSTRAINT chk_candidate_salary_range CHECK (expected_salary_max IS NULL OR expected_salary_min IS NULL OR expected_salary_max >= expected_salary_min)
 );
+
+ALTER TABLE candidate_profiles
+    DROP CONSTRAINT IF EXISTS chk_candidate_profile_visibility,
+    ADD CONSTRAINT chk_candidate_profile_visibility CHECK (profile_visibility IN ('PUBLIC', 'RECRUITERS_ONLY', 'PRIVATE'));
 
 CREATE INDEX IF NOT EXISTS idx_candidate_profiles_user_id ON candidate_profiles(user_id);
 CREATE INDEX IF NOT EXISTS idx_candidate_profiles_search ON candidate_profiles(is_searchable, profile_visibility, employment_status);
@@ -259,8 +263,20 @@ CREATE INDEX IF NOT EXISTS idx_candidate_skills_skill_id ON candidate_skills(ski
 CREATE TABLE IF NOT EXISTS companies (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
+    logo_url VARCHAR(500),
+    description TEXT,
+    website VARCHAR(500),
+    address VARCHAR(500),
+    verified BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE companies
+    ADD COLUMN IF NOT EXISTS logo_url VARCHAR(500),
+    ADD COLUMN IF NOT EXISTS description TEXT,
+    ADD COLUMN IF NOT EXISTS website VARCHAR(500),
+    ADD COLUMN IF NOT EXISTS address VARCHAR(500),
+    ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- 9. BẢNG candidate_hidden_companies: CÔNG TY BỊ ỨNG VIÊN CHẶN (PK KẾT HỢP candidate_id, company_id)
 CREATE TABLE IF NOT EXISTS candidate_hidden_companies (
@@ -285,6 +301,7 @@ CREATE TABLE IF NOT EXISTS candidate_cvs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     candidate_id UUID NOT NULL,
     title VARCHAR(255) NOT NULL,
+    target_position VARCHAR(255),
     cv_type VARCHAR(20) NOT NULL,
     file_key TEXT,
     original_file_name VARCHAR(255),
@@ -300,6 +317,8 @@ CREATE TABLE IF NOT EXISTS candidate_cvs (
     CONSTRAINT chk_candidate_cvs_type CHECK (cv_type IN ('UPLOADED', 'ONLINE'))
 );
 
+ALTER TABLE candidate_cvs ADD COLUMN IF NOT EXISTS target_position VARCHAR(255);
+
 -- Index tra cứu danh sách CV của ứng viên
 CREATE INDEX IF NOT EXISTS idx_candidate_cvs_candidate_id ON candidate_cvs(candidate_id);
 
@@ -310,3 +329,74 @@ CREATE INDEX IF NOT EXISTS idx_candidate_cvs_searchable ON candidate_cvs(candida
 CREATE UNIQUE INDEX IF NOT EXISTS idx_candidate_cvs_unique_default 
 ON candidate_cvs (candidate_id) 
 WHERE is_default = TRUE;
+
+-- ==============================================================================
+-- NHÓM D – TIN TUYỂN DỤNG VÀ VIỆC LÀM ĐÃ LƯU
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS industries (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id UUID NOT NULL,
+    industry_id UUID NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+    requirements TEXT,
+    benefits TEXT,
+    province_code VARCHAR(20),
+    address VARCHAR(500),
+    salary_min NUMERIC(15, 2),
+    salary_max NUMERIC(15, 2),
+    salary_negotiable BOOLEAN NOT NULL DEFAULT FALSE,
+    required_experience_years NUMERIC(4, 1) NOT NULL DEFAULT 0,
+    employment_type VARCHAR(30) NOT NULL,
+    work_mode VARCHAR(30) NOT NULL,
+    job_level VARCHAR(30) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    status VARCHAR(30) NOT NULL DEFAULT 'DRAFT',
+    published_at TIMESTAMPTZ,
+    deadline TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_jobs_company FOREIGN KEY (company_id) REFERENCES companies (id),
+    CONSTRAINT fk_jobs_industry FOREIGN KEY (industry_id) REFERENCES industries (id),
+    CONSTRAINT chk_jobs_status CHECK (status IN ('DRAFT', 'PENDING', 'PUBLISHED', 'REJECTED', 'CLOSED', 'EXPIRED')),
+    CONSTRAINT chk_jobs_employment_type CHECK (
+        employment_type IN ('FULL_TIME', 'PART_TIME', 'CONTRACT', 'FREELANCE', 'INTERNSHIP')
+    ),
+    CONSTRAINT chk_jobs_work_mode CHECK (work_mode IN ('ONSITE', 'REMOTE', 'HYBRID')),
+    CONSTRAINT chk_jobs_level CHECK (
+        job_level IN ('INTERN', 'FRESHER', 'JUNIOR', 'MIDDLE', 'SENIOR',
+                      'TEAM_LEAD', 'MANAGER', 'DIRECTOR', 'EXECUTIVE')
+    ),
+    CONSTRAINT chk_jobs_salary CHECK (
+        (salary_min IS NULL OR salary_min >= 0)
+        AND (salary_max IS NULL OR salary_max >= 0)
+        AND (salary_min IS NULL OR salary_max IS NULL OR salary_min <= salary_max)
+    ),
+    CONSTRAINT chk_jobs_experience CHECK (required_experience_years >= 0),
+    CONSTRAINT chk_jobs_quantity CHECK (quantity > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_company_id ON jobs(company_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_industry_id ON jobs(industry_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_province_code ON jobs(province_code);
+CREATE INDEX IF NOT EXISTS idx_jobs_status_published_at ON jobs(status, published_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_jobs_status_deadline ON jobs(status, deadline);
+
+CREATE TABLE IF NOT EXISTS saved_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    job_id UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_saved_jobs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_saved_jobs_job FOREIGN KEY (job_id) REFERENCES jobs (id) ON DELETE CASCADE,
+    CONSTRAINT uq_saved_jobs_user_job UNIQUE (user_id, job_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_saved_jobs_user_created_at ON saved_jobs(user_id, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_saved_jobs_job_id ON saved_jobs(job_id);

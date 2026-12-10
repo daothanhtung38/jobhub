@@ -14,6 +14,9 @@ public record CandidateCvCreateRequest(
         String title,
 
         @Schema(description = "ID kỹ năng trong hồ sơ. Bỏ qua để lấy tất cả hoặc gửi [] để tạo CV chưa có kỹ năng.")
-        Set<@NotNull UUID> skillIds
+        Set<@NotNull UUID> skillIds,
+
+        @Schema(description = "Vị trí ứng tuyển dành cho CV này", example = "Backend Developer", maxLength = 255)
+        String targetPosition
 ) {
 }
