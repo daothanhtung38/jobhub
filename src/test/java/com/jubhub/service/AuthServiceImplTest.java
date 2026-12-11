@@ -3,6 +3,7 @@ package com.jubhub.service;
 import com.jubhub.exception.DuplicateResourceException;
 import com.jubhub.mapper.UserMapper;
 import com.jubhub.mapper.UserMapperImpl;
+import com.jubhub.model.dto.request.LoginRequest;
 import com.jubhub.model.dto.request.RegisterRequest;
 import com.jubhub.model.dto.response.AuthResponse;
 import com.jubhub.model.entity.Role;
@@ -14,6 +15,7 @@ import com.jubhub.respository.RoleRepository;
 import com.jubhub.respository.UserRepository;
 import com.jubhub.security.JwtService;
 import com.jubhub.service.implement.AuthServiceImpl;
+import com.jubhub.service.implement.RecruiterEmailVerificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,10 +24,12 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,6 +54,9 @@ class AuthServiceImplTest {
 
     @Mock
     private JwtService jwtService;
+
+    @Mock
+    private RecruiterEmailVerificationService emailVerificationService;
 
     @Spy
     private UserMapper userMapper = new UserMapperImpl();
@@ -124,6 +131,42 @@ class AuthServiceImplTest {
 
         assertThrows(DuplicateResourceException.class, () -> authService.register(request));
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void recruiterRegistrationAndLoginDoNotIssueTokensBeforeEmailVerification() {
+        Role recruiterRole = Role.builder().name(RoleType.ROLE_RECRUITER).build();
+        User recruiter = User.builder()
+                .id(UUID.randomUUID())
+                .email("recruiter@example.test")
+                .fullName("Recruiter")
+                .passwordHash("encoded-password")
+                .status(UserStatus.ACTIVE)
+                .roles(Set.of(recruiterRole))
+                .build();
+        when(roleRepository.findByName(RoleType.ROLE_RECRUITER)).thenReturn(Optional.of(recruiterRole));
+        when(userRepository.save(any(User.class))).thenReturn(recruiter);
+        when(passwordEncoder.encode("test-password")).thenReturn(recruiter.getPasswordHash());
+
+        AuthResponse registration = authService.register(RegisterRequest.builder()
+                .email(recruiter.getEmail())
+                .password("test-password")
+                .fullName(recruiter.getFullName())
+                .role("ROLE_RECRUITER")
+                .build());
+        assertNull(registration.getAccessToken());
+        assertNull(registration.getRefreshToken());
+
+        LoginRequest login = new LoginRequest();
+        login.setEmail(recruiter.getEmail());
+        login.setPassword("test-password");
+        when(userRepository.findByEmail(recruiter.getEmail())).thenReturn(Optional.of(recruiter));
+        when(passwordEncoder.matches(login.getPassword(), recruiter.getPasswordHash())).thenReturn(true);
+
+        DuplicateResourceException error = assertThrows(DuplicateResourceException.class,
+                () -> authService.login(login));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verifyNoInteractions(jwtService, refreshTokenRepository);
     }
 
     @Test

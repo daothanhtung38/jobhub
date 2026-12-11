@@ -34,6 +34,9 @@ public class EmailVerification {
     @Column(name = "verified_at")
     private Instant verifiedAt;
 
+    @Column(name = "failed_attempts", nullable = false)
+    private int failedAttempts;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

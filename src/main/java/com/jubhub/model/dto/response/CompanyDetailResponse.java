@@ -8,6 +8,9 @@ public record CompanyDetailResponse(
         String logoUrl,
         String description,
         String website,
-        String address
+        String address,
+        String coverUrl,
+        UUID industryId,
+        String industryName
 ) {
 }

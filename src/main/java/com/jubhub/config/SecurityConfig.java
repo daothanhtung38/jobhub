@@ -65,14 +65,21 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/api/skills/search"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/*", "/api/companies/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/*", "/api/companies/*",
+                                "/api/companies/*/page").permitAll()
+                        .requestMatchers("/api/admin/companies/*/recruiters/*",
+                                "/api/admin/company-requests", "/api/admin/company-requests/**",
+                                "/api/admin/jobs", "/api/admin/jobs/**")
+                        .access(activeRole(RoleType.ROLE_ADMIN))
                         // 2. CHỈ TÀI KHOẢN ADMIN MỚI ĐƯỢC VÀO TẤT CẢ CÁC API /api/admin/**
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/candidates/cvs", "/api/candidates/cvs/**").hasRole("CANDIDATE")
                         .requestMatchers("/api/candidates/me/completion", "/api/candidates/me/preview").hasRole("CANDIDATE")
-                        .requestMatchers("/api/candidates/saved-jobs", "/api/candidates/saved-jobs/**")
+                        .requestMatchers("/api/candidates/saved-jobs", "/api/candidates/saved-jobs/**",
+                                "/api/candidates/job-applications", "/api/candidates/job-applications/**",
+                                "/api/candidates/application-notifications", "/api/candidates/application-notifications/**")
                         .access(activeRole(RoleType.ROLE_CANDIDATE))
-                        .requestMatchers("/api/recruiters/cvs", "/api/recruiters/cvs/**")
+                        .requestMatchers("/api/recruiters/**")
                         .access(activeRole(RoleType.ROLE_RECRUITER))
 
                         .anyRequest().authenticated()

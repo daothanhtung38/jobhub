@@ -27,6 +27,13 @@ public class Company {
     @Column(name = "logo_url", length = 500)
     private String logoUrl;
 
+    @Column(name = "cover_url", length = 500)
+    private String coverUrl;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "industry_id")
+    private Industry industry;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
@@ -35,6 +42,12 @@ public class Company {
 
     @Column(length = 500)
     private String address;
+
+    @Column(name = "tax_code", length = 32)
+    private String taxCode;
+
+    @Column(name = "contact_email", length = 255)
+    private String contactEmail;
 
     @Builder.Default
     @Column(nullable = false)

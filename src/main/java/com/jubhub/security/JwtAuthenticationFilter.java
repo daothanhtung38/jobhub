@@ -58,7 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         userDetailsService.loadUserByUsername(username);
 
                 // Kiểm tra JWT
-                if (jwtService.isTokenVaild(jwt, userDetails.getUsername())) {
+                if (userDetails.isEnabled() && jwtService.isTokenVaild(jwt, userDetails.getUsername())) {
 
                     // Tạo Authentication
                     UsernamePasswordAuthenticationToken authentication =

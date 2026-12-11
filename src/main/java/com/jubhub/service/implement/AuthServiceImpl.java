@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.HashSet;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -44,11 +45,12 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final UserMapper userMapper;
+    private final RecruiterEmailVerificationService emailVerificationService;
 
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest registerRequest) {
-        String email = registerRequest.getEmail().trim().toLowerCase();
+        String email = registerRequest.getEmail().trim().toLowerCase(Locale.ROOT);
 
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("Email này đã được sử dụng", HttpStatus.CONFLICT);
@@ -75,13 +77,17 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(user);
 
+        if (roleType == RoleType.ROLE_RECRUITER) {
+            emailVerificationService.issue(savedUser);
+            return AuthResponse.builder().user(userMapper.toUserResponse(savedUser)).build();
+        }
         return createAuthResponse(savedUser);
     }
 
     @Override
     @Transactional
     public AuthResponse login(LoginRequest loginRequest) {
-        String email = loginRequest.getEmail().trim().toLowerCase();
+        String email = loginRequest.getEmail().trim().toLowerCase(Locale.ROOT);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new BadCredentialsException("Email hoặc mật khẩu không chính xác"));
@@ -99,6 +105,7 @@ public class AuthServiceImpl implements AuthService {
         if (user.getStatus() == UserStatus.INACTIVE) {
             throw new IllegalArgumentException("Tài khoản chưa được kích hoạt (INACTIVE)");
         }
+        requireVerifiedRecruiter(user);
 
         // Cập nhật last_login_at
         user.setLastLoginAt(Instant.now());
@@ -128,6 +135,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         User user = oldToken.getUser();
+        requireVerifiedRecruiter(user);
 
         // Thu hồi token cũ (Token Rotation)
         oldToken.setRevokedAt(Instant.now());
@@ -193,6 +201,13 @@ public class AuthServiceImpl implements AuthService {
                 jwtService.getAccessTokenExpiration() / 1000,
                 userResponse
         );
+    }
+
+    private void requireVerifiedRecruiter(User user) {
+        if (user.requiresRecruiterEmailVerification()) {
+            throw new DuplicateResourceException("Vui lòng xác minh email nhà tuyển dụng trước khi đăng nhập",
+                    HttpStatus.FORBIDDEN);
+        }
     }
 
     private void saveRefreshToken(User user, String rawToken) {

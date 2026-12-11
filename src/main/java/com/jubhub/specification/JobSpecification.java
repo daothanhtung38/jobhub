@@ -22,6 +22,27 @@ public class JobSpecification {
     private JobSpecification() {
     }
 
+    public static Specification<Job> forCompany(UUID companyId) {
+        return (job, query, cb) -> cb.equal(job.get("company").get("id"), companyId);
+    }
+
+    public static Specification<Job> managementStatus(JobStatus status, Instant now) {
+        return (job, query, cb) -> {
+            if (status == null) {
+                return cb.conjunction();
+            }
+            Predicate storedStatus = cb.equal(job.get("status"), status);
+            if (status == JobStatus.PUBLISHED || status == JobStatus.PAUSED) {
+                return cb.and(storedStatus, cb.greaterThan(job.<Instant>get("deadline"), now));
+            }
+            if (status == JobStatus.EXPIRED) {
+                return cb.or(storedStatus, cb.and(job.get("status").in(JobStatus.PUBLISHED, JobStatus.PAUSED),
+                        cb.lessThanOrEqualTo(job.<Instant>get("deadline"), now)));
+            }
+            return storedStatus;
+        };
+    }
+
     public static Specification<Job> publicJobs(Instant now) {
 
         return (root, query, cb) -> cb.and(

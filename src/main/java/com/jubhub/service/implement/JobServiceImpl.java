@@ -3,7 +3,9 @@ package com.jubhub.service.implement;
 import com.jubhub.exception.DuplicateResourceException;
 import com.jubhub.mapper.JobMapper;
 import com.jubhub.model.dto.request.JobSearchRequest;
+import com.jubhub.model.dto.response.CompanyBranchResponse;
 import com.jubhub.model.dto.response.CompanyDetailResponse;
+import com.jubhub.model.dto.response.CompanyPageResponse;
 import com.jubhub.model.dto.response.JobDetailResponse;
 import com.jubhub.model.dto.response.JobSummaryResponse;
 import com.jubhub.model.dto.response.PageResponse;
@@ -12,9 +14,12 @@ import com.jubhub.model.entity.CandidateProfile;
 import com.jubhub.model.entity.Job;
 import com.jubhub.model.entity.User;
 import com.jubhub.model.enums.JobSortType;
+import com.jubhub.model.enums.RoleType;
 import com.jubhub.respository.CandidateJobPreferenceRepository;
 import com.jubhub.respository.CandidateProfileRepository;
+import com.jubhub.respository.CompanyBranchRepository;
 import com.jubhub.respository.CompanyRepository;
+import com.jubhub.respository.JobApplicationRepository;
 import com.jubhub.respository.JobRepository;
 import com.jubhub.respository.SavedJobRepository;
 import com.jubhub.service.interfaces.IJobService;
@@ -42,7 +47,9 @@ public class JobServiceImpl implements IJobService {
 
     private final JobRepository jobRepository;
     private final SavedJobRepository savedJobRepository;
+    private final JobApplicationRepository applicationRepository;
     private final CompanyRepository companyRepository;
+    private final CompanyBranchRepository companyBranches;
     private final CandidateProfileRepository candidateProfileRepository;
     private final CandidateJobPreferenceRepository candidateJobPreferenceRepository;
     private final JobMapper jobMapper;
@@ -54,13 +61,18 @@ public class JobServiceImpl implements IJobService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public JobDetailResponse getJobDetail(User currentUser, UUID jobId) {
         Job job = findPublicJob(jobId);
         JobSummaryResponse summary = jobMapper.toSummaryResponse(job);
         summary.setSaved(currentUser != null && savedJobRepository.existsByUser_IdAndJob_Id(currentUser.getId(), jobId));
+        boolean applied = currentUser != null
+                && currentUser.getRoles().stream().anyMatch(role -> role.getName() == RoleType.ROLE_CANDIDATE)
+                && applicationRepository.existsByApplicant_IdAndJob_Id(currentUser.getId(), jobId);
+        jobRepository.incrementViewCount(jobId);
         return new JobDetailResponse(summary, job.getDescription(), job.getRequirements(), job.getBenefits(),
-                job.getAddress(), job.getQuantity(), jobMapper.toCompanyDetailResponse(job.getCompany()));
+                job.getAddress(), job.getQuantity(), jobMapper.toCompanyDetailResponse(job.getCompany()), applied,
+                job.getApplicationEmail(), job.getApplicationInstructions());
     }
 
     @Override
@@ -69,6 +81,18 @@ public class JobServiceImpl implements IJobService {
         return companyRepository.findByIdAndVerifiedTrue(companyId)
                 .map(jobMapper::toCompanyDetailResponse)
                 .orElseThrow(() -> new DuplicateResourceException("Doanh nghiệp không tồn tại", HttpStatus.NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CompanyPageResponse getCompanyPage(UUID companyId, User candidate, int page, int size) {
+        CompanyDetailResponse company = getCompanyDetail(companyId);
+        List<CompanyBranchResponse> branches = companyBranches.findByCompany_IdOrderByNameAscIdAsc(companyId)
+                .stream().map(CompanyBranchResponse::from).toList();
+        Specification<Job> filters = JobSpecification.publicJobs(Instant.now())
+                .and(JobSpecification.forCompany(companyId));
+        Page<Job> jobs = jobRepository.findAll(filters, PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 50), NEWEST));
+        return new CompanyPageResponse(company, branches, toSummaryPage(jobs, candidate, false));
     }
 
     @Override
@@ -110,6 +134,10 @@ public class JobServiceImpl implements IJobService {
                     filters.and(relevanceRanking(currentUser, request.getKeyword())), filters, paging);
         };
 
+        return toSummaryPage(jobs, currentUser, savedOnly);
+    }
+
+    private PageResponse<JobSummaryResponse> toSummaryPage(Page<Job> jobs, User currentUser, boolean savedOnly) {
         Set<UUID> savedIds = savedOnly ? Set.of() : findSavedIds(currentUser, jobs);
         return PageResponse.from(jobs.map(job -> {
             JobSummaryResponse response = jobMapper.toSummaryResponse(job);

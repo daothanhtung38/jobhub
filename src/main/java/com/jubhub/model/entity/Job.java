@@ -90,8 +90,30 @@ public class Job {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    @Column(name = "application_email", length = 255)
+    private String applicationEmail;
+
+    @Column(name = "application_instructions", columnDefinition = "TEXT")
+    private String applicationInstructions;
+
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
+    @Column(name = "reviewed_by")
+    private UUID reviewedBy;
+
+    @Column(name = "review_note", columnDefinition = "TEXT")
+    private String reviewNote;
+
     @Column(nullable = false)
     private Instant deadline;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

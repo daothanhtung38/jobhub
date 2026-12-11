@@ -34,23 +34,27 @@ class CandidateCvPdfValidator {
     }
 
     PdfUpload validate(MultipartFile file) {
+        return validate(file, "CV");
+    }
+
+    PdfUpload validate(MultipartFile file, String label) {
         if (file.isEmpty()) {
-            throw new DuplicateResourceException("Tệp CV không được để trống", HttpStatus.BAD_REQUEST);
+            throw new DuplicateResourceException("Tệp " + label + " không được để trống", HttpStatus.BAD_REQUEST);
         }
         if (file.getSize() > maxFileBytes) {
-            throw fileTooLarge();
+            throw fileTooLarge(label);
         }
-        String fileName = validateFileName(file.getOriginalFilename());
+        String fileName = validateFileName(file.getOriginalFilename(), label);
 
         byte[] pdf;
         try (InputStream input = file.getInputStream()) {
             pdf = input.readNBytes(maxFileBytes + 1);
         } catch (IOException ex) {
-            log.warn("Không thể đọc tệp CV từ yêu cầu multipart", ex);
-            throw new DuplicateResourceException("Không thể đọc tệp CV", HttpStatus.INTERNAL_SERVER_ERROR);
+            log.warn("Không thể đọc tệp {} từ yêu cầu multipart", label, ex);
+            throw new DuplicateResourceException("Không thể đọc tệp " + label, HttpStatus.INTERNAL_SERVER_ERROR);
         }
         if (pdf.length > maxFileBytes) {
-            throw fileTooLarge();
+            throw fileTooLarge(label);
         }
         if (!hasPdfSignature(pdf)) {
             throw new DuplicateResourceException("Tệp tải lên phải có định dạng PDF", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
@@ -59,15 +63,15 @@ class CandidateCvPdfValidator {
         try (RandomAccessReadBuffer source = new RandomAccessReadBuffer(pdf);
              PDDocument document = new PDFParser(source).parse(false)) {
             if (document.isEncrypted()) {
-                throw passwordProtected();
+                throw passwordProtected(label);
             }
             if (document.getNumberOfPages() < 1) {
-                throw new DuplicateResourceException("CV PDF phải có ít nhất một trang", HttpStatus.UNPROCESSABLE_CONTENT);
+                throw new DuplicateResourceException(label + " PDF phải có ít nhất một trang", HttpStatus.UNPROCESSABLE_CONTENT);
             }
         } catch (InvalidPasswordException ex) {
-            throw passwordProtected();
+            throw passwordProtected(label);
         } catch (IOException ex) {
-            throw new DuplicateResourceException("Tệp CV PDF bị lỗi hoặc không đọc được", HttpStatus.UNPROCESSABLE_CONTENT);
+            throw new DuplicateResourceException("Tệp " + label + " PDF bị lỗi hoặc không đọc được", HttpStatus.UNPROCESSABLE_CONTENT);
         }
 
         return new PdfUpload(fileName, pdf);
@@ -91,24 +95,25 @@ class CandidateCvPdfValidator {
         };
     }
 
-    private String validateFileName(String originalFileName) {
+    private String validateFileName(String originalFileName, String label) {
         String fileName = originalFileName == null ? ""
                 : StringUtils.getFilename(originalFileName.replace('\\', '/')).strip();
         if (fileName.isBlank() || fileName.length() > 255 || fileName.codePoints().anyMatch(Character::isISOControl)) {
-            throw new DuplicateResourceException("Tên tệp CV không hợp lệ", HttpStatus.BAD_REQUEST);
+            throw new DuplicateResourceException("Tên tệp " + label + " không hợp lệ", HttpStatus.BAD_REQUEST);
         }
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            throw new DuplicateResourceException("Tệp CV phải có đuôi .pdf", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+            throw new DuplicateResourceException("Tệp " + label + " phải có đuôi .pdf", HttpStatus.UNSUPPORTED_MEDIA_TYPE);
         }
         return fileName;
     }
 
-    private DuplicateResourceException fileTooLarge() {
-        return new DuplicateResourceException("Tệp CV vượt quá dung lượng cho phép", HttpStatus.CONTENT_TOO_LARGE);
+    private DuplicateResourceException fileTooLarge(String label) {
+        return new DuplicateResourceException("Tệp " + label + " vượt quá dung lượng cho phép", HttpStatus.CONTENT_TOO_LARGE);
     }
 
-    private DuplicateResourceException passwordProtected() {
-        return new DuplicateResourceException("Tệp CV PDF đang được mã hóa hoặc có mật khẩu", HttpStatus.UNPROCESSABLE_CONTENT);
+    private DuplicateResourceException passwordProtected(String label) {
+        return new DuplicateResourceException("Tệp " + label + " PDF đang được mã hóa hoặc có mật khẩu",
+                HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     record PdfUpload(String fileName, byte[] bytes) {

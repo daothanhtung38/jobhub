@@ -2,6 +2,7 @@ package com.jubhub.service.interfaces;
 
 import com.jubhub.model.dto.request.JobSearchRequest;
 import com.jubhub.model.dto.response.CompanyDetailResponse;
+import com.jubhub.model.dto.response.CompanyPageResponse;
 import com.jubhub.model.dto.response.JobDetailResponse;
 import com.jubhub.model.dto.response.JobSummaryResponse;
 import com.jubhub.model.dto.response.PageResponse;
@@ -15,6 +16,8 @@ public interface IJobService {
     JobDetailResponse getJobDetail(User currentUser, UUID jobId);
 
     CompanyDetailResponse getCompanyDetail(UUID companyId);
+
+    CompanyPageResponse getCompanyPage(UUID companyId, User candidate, int page, int size);
 
     void saveJob(User currentUser, UUID jobId);
 

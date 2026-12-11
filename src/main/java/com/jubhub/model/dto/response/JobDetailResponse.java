@@ -7,6 +7,9 @@ public record JobDetailResponse(
         String benefits,
         String address,
         Integer quantity,
-        CompanyDetailResponse company
+        CompanyDetailResponse company,
+        boolean applied,
+        String applicationEmail,
+        String applicationInstructions
 ) {
 }

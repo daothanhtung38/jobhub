@@ -1,5 +1,6 @@
 package com.jubhub.model.entity;
 
+import com.jubhub.model.enums.RoleType;
 import com.jubhub.model.enums.UserStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -74,5 +75,13 @@ public class User {
 
     public void setIsEmailVerified(Boolean isEmailVerified) {
         this.emailVerified = isEmailVerified;
+    }
+
+    public boolean hasRole(RoleType role) {
+        return roles.stream().anyMatch(item -> item.getName() == role);
+    }
+
+    public boolean requiresRecruiterEmailVerification() {
+        return hasRole(RoleType.ROLE_RECRUITER) && !Boolean.TRUE.equals(emailVerified);
     }
 }
